@@ -57,4 +57,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r backend/requirements.txt
       - run: psql -v ON_ERROR_STOP=1 -f backend/schema.sql
+      - run: psql -v ON_ERROR_STOP=1 -c 'CREATE ROLE office_ci_reader NOLOGIN'
+      - run: psql -v office_role=office_ci_reader -f backend/office-grants.sql
+      - run: bash -n deploy/start-office-preview.sh
       - run: python -m unittest discover -s backend -v
