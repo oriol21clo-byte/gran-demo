@@ -20,7 +20,7 @@ ORIGINS = {origin.strip() for origin in os.environ["GRAN_ORIGINS"].split(",") if
 app = Flask(__name__)
 app.config.update(
     MAX_CONTENT_LENGTH=FILE_BYTES + 1024 * 1024,
-    MAX_FORM_MEMORY_SIZE=64 * 1024,
+    MAX_FORM_MEMORY_SIZE=512 * 1024,
     MAX_FORM_PARTS=12,
 )
 

@@ -43,7 +43,7 @@ class LeadTest(unittest.TestCase):
             return cursor.fetchall()
 
     def test_private_attachment_and_retry_are_saved_once(self):
-        pdf = b"%PDF-1.7\nSample\n"
+        pdf = b"%PDF-1.7\n" + b"a" * (128 * 1024)
         first = self.submit(attachment=(BytesIO(pdf), "Буклет.pdf"), mailing="yes")
         again = self.submit(attachment=(BytesIO(pdf), "Буклет.pdf"), mailing="yes")
         self.assertEqual((first.status_code, again.status_code), (201, 200))
