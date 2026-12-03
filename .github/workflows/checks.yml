@@ -5,6 +5,7 @@ on:
       - index.html
       - assets/**
       - tests/**
+      - deploy/build-vps-homepage.py
       - package.json
       - package-lock.json
       - .github/workflows/checks.yml
@@ -21,3 +22,7 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm test
+      - name: Check the single response VPS homepage
+        run: |
+          python3 deploy/build-vps-homepage.py > "$RUNNER_TEMP/gran-index.html"
+          GRAN_TEST_HTML="$RUNNER_TEMP/gran-index.html" node tests/dom.cjs
