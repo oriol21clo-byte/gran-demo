@@ -32,3 +32,43 @@ d.getElementById('cCIM').checked=true;d.getElementById('cCIM').dispatchEvent(new
 assert(!d.querySelector('#grpNV').hidden);assert(!d.querySelector('#grpC').hidden);
 for(const a of d.querySelectorAll('a[href^="#"]')){const id=a.getAttribute('href').slice(1);if(id)assert(d.getElementById(id),'missing anchor '+id)}
 setTimeout(()=>{assert.deepEqual(unexpected,[]);console.log('DOM, navigation, modal VPM-only, calculator, unavailable-WebGL fallback: PASS');w.close()},700);
+
+
+async function verifyLeadForm(){
+  const form=d.querySelector('#leadForm'), success=d.querySelector('#okMsg');
+  const status=d.querySelector('#leadStatus'), button=d.querySelector('#lfSubmit');
+  const consent=d.querySelector('#lfPd'), calls=[];
+  const tick=()=>new Promise(setImmediate);
+  let finish;
+  w.fetch=(url,options)=>{
+    calls.push({url,options});
+    if(calls.length===1)return Promise.reject(new Error('temporary connection failure'));
+    return new Promise(resolve=>{finish=resolve});
+  };
+  d.querySelector('#lfContact').value='lead@example.test';
+  form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+  assert.equal(calls.length,0);
+  consent.checked=true;
+  consent.dispatchEvent(new w.Event('change',{bubbles:true}));
+  assert.equal(button.disabled,false);
+  form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+  await tick();
+  assert.equal(form.hidden,false);
+  assert.equal(success.hidden,true);
+  assert.match(status.textContent,/Не удалось подтвердить/);
+  form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+  assert.equal(success.hidden,true);
+  assert.equal(button.disabled,true);
+  assert.equal(calls[1].url,'/api/leads');
+  assert.equal(calls[1].options.body.get('contact'),'lead@example.test');
+  assert.equal(calls[1].options.body.get('consent'),'yes');
+  const key=calls[1].options.headers['Idempotency-Key'];
+  assert(key);
+  assert.equal(key,calls[0].options.headers['Idempotency-Key']);
+  finish({ok:true,json:async()=>({id:key})});
+  await tick();
+  assert.equal(form.hidden,true);
+  assert.equal(success.hidden,false);
+  console.log('Lead form waits for confirmation and retries with the same ID: PASS');
+}
+if(process.env.GRAN_TEST_HTML)verifyLeadForm().catch(error=>{console.error(error);process.exitCode=1;});
