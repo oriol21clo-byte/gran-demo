@@ -948,16 +948,18 @@ body{background-image:none}
       </div>
     </div>
     <div>
-      <form class="lead" id="leadForm" novalidate>
-        <input class="inp" id="lfName" name="name" placeholder="Имя" autocomplete="name">
-        <input class="inp" id="lfContact" name="contact" placeholder="Телефон или e-mail" required>
-        <textarea class="inp" name="msg" id="leadMsg" placeholder="Объект и задача"></textarea>
-        <label class="filepick" for="leadFile"><input type="file" id="leadFile"><span id="leadFileName">Прикрепить буклет или модель</span></label>
+      <form class="lead" id="leadForm" method="post" novalidate>
+        <input class="inp" id="lfName" name="name" placeholder="Имя" autocomplete="name" maxlength="120">
+        <input class="inp" id="lfContact" name="contact" placeholder="Телефон или e-mail" maxlength="254" required>
+        <textarea class="inp" name="msg" id="leadMsg" placeholder="Объект и задача" maxlength="4000"></textarea>
+        <label class="filepick" for="leadFile"><input type="file" id="leadFile" accept=".pdf,.zip,.ifc,.fbx" aria-describedby="leadFileHint"><span id="leadFileName">Прикрепить буклет или модель</span></label>
+        <div class="fine" id="leadFileHint">PDF, ZIP, IFC или FBX, до 20 МБ.</div>
         <label class="consent" for="lfPd"><input type="checkbox" id="lfPd"><span>Даю <a href="consent.html" target="_blank" rel="noopener">согласие на обработку персональных данных</a> на условиях <a href="privacy.html" target="_blank" rel="noopener">Политики обработки персональных данных</a></span></label>
         <label class="consent" for="lfMail"><input type="checkbox" id="lfMail"><span>Согласен получать новости и рассылку ГРАНЬ (<a href="mailing.html" target="_blank" rel="noopener">условия</a>). Необязательно, отписаться можно в любой момент</span></label>
         <button class="btn btn-primary" type="submit" id="lfSubmit" disabled>Отправить</button>
       </form>
-      <div class="ok-msg" id="okMsg" hidden></div>
+      <div id="leadStatus" role="status" aria-live="polite" hidden></div>
+      <div class="ok-msg" id="okMsg" role="status" hidden></div>
     </div>
   </div>
 </div>
@@ -1988,15 +1990,71 @@ $('#kpBtn').addEventListener('click', () => makeKP(false));
 
 /* ===================== ФОРМА, СОГЛАСИЯ, COOKIE ===================== */
 (function () {
-  const pd = $('#lfPd'), sb = $('#lfSubmit');
-  pd.addEventListener('change', () => { sb.disabled = !pd.checked });
-  $('#leadFile').addEventListener('change', e => { $('#leadFileName').textContent = e.target.files[0] ? e.target.files[0].name : 'Прикрепить буклет или модель' });
-  $('#leadForm').addEventListener('submit', e => {
-    e.preventDefault(); const f = e.target;
-    if (!pd.checked) { toast('Нужно согласие на обработку персональных данных'); return }
-    if (!f.contact.value.trim()) { f.contact.focus(); f.contact.style.borderColor = 'var(--bad)'; toast('Укажите телефон или e-mail'); return }
-    f.hidden = true; const ok = $('#okMsg'); ok.hidden = false;
-    ok.innerHTML = '<b>Заявка принята.</b><br><span class="muted">Ответим в течение рабочего дня.' + ($('#lfMail').checked ? ' Вы подписаны на рассылку, отписаться можно по ссылке в любом письме.' : '') + '</span><br><span class="fine">Макет: в рабочей версии заявка и отметки о согласиях с датой и временем сохраняются в CRM.</span>';
+  const form = $('#leadForm'), pd = $('#lfPd'), submit = $('#lfSubmit');
+  const fileInput = $('#leadFile'), status = $('#leadStatus');
+  let sending = false, requestId = null;
+  const showStatus = message => { status.textContent = message; status.hidden = !message };
+  const onEdit = () => { requestId = null; submit.disabled = !pd.checked || sending; showStatus('') };
+  form.addEventListener('input', onEdit);
+  form.addEventListener('change', onEdit);
+  fileInput.addEventListener('change', () => {
+    $('#leadFileName').textContent = fileInput.files[0]?.name || 'Прикрепить буклет или модель';
+  });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (sending) return;
+    if (!pd.checked) { showStatus('Нужно согласие на обработку персональных данных.'); return }
+    const contact = $('#lfContact');
+    if (!contact.value.trim()) { contact.focus(); showStatus('Укажите телефон или e-mail.'); return }
+    const file = fileInput.files[0];
+    if (file && (file.size > 20 * 1024 * 1024 || !/\.(pdf|zip|ifc|fbx)$/i.test(file.name))) {
+      showStatus('Прикрепите PDF, ZIP, IFC или FBX размером до 20 МБ.');
+      return;
+    }
+    const data = new FormData();
+    data.set('name', $('#lfName').value.trim());
+    data.set('contact', contact.value.trim());
+    data.set('message', $('#leadMsg').value.trim());
+    data.set('consent', 'yes');
+    data.set('mailing', $('#lfMail').checked ? 'yes' : 'no');
+    if (file) data.set('attachment', file);
+    const controls = [...form.elements];
+    const controller = new AbortController();
+    sending = true;
+    controls.forEach(control => { control.disabled = true });
+    showStatus('Отправляем заявку…');
+    const timeout = setTimeout(() => controller.abort(), 90000);
+    try {
+      requestId ||= crypto.randomUUID();
+      const response = await fetch('/api/leads', {
+        method: 'POST', headers: { 'Idempotency-Key': requestId }, body: data, signal: controller.signal
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || result?.id !== requestId) {
+        if (response.status === 413 || result?.error === 'invalid_file') {
+          showStatus('Проверьте формат вложения. Максимальный размер — 20 МБ.');
+        } else if (result?.error === 'invalid_fields') {
+          showStatus('Проверьте телефон или e-mail и длину полей.');
+        } else if (response.status === 429) {
+          showStatus('Слишком много попыток. Подождите минуту и попробуйте снова.');
+        } else {
+          showStatus('Не удалось подтвердить приём заявки. Попробуйте отправить её ещё раз.');
+        }
+        return;
+      }
+      form.hidden = true;
+      showStatus('');
+      const ok = $('#okMsg');
+      ok.innerHTML = '<b>Заявка принята.</b><br><span class="muted">Ответим в течение рабочего дня.</span>';
+      ok.hidden = false;
+    } catch {
+      showStatus('Не удалось подтвердить приём заявки. Попробуйте отправить её ещё раз.');
+    } finally {
+      clearTimeout(timeout);
+      sending = false;
+      controls.forEach(control => { control.disabled = false });
+      submit.disabled = !pd.checked;
+    }
   });
   let ck = null; try { ck = localStorage.getItem('gran_cookie') } catch (e) { }
   if (!ck) $('#cookie').hidden = false;
