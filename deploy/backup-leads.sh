@@ -9,15 +9,24 @@ umask 077
 
 export RESTIC_PASSWORD_FILE="$CREDENTIALS_DIRECTORY/restic-password"
 test -s "$RESTIC_PASSWORD_FILE"
-if [[ "$RESTIC_REPOSITORY" == s3:* ]]; then
-    AWS_ACCESS_KEY_ID=$(<"$CREDENTIALS_DIRECTORY/s3-access-key")
-    AWS_SECRET_ACCESS_KEY=$(<"$CREDENTIALS_DIRECTORY/s3-secret-key")
-    test -n "$AWS_ACCESS_KEY_ID"
-    test -n "$AWS_SECRET_ACCESS_KEY"
-    export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+if [[ "$RESTIC_REPOSITORY" != /* ]]; then
+    echo 'Only an absolute local repository path is allowed' >&2
+    exit 1
 fi
 
-temp=$(mktemp -d "${RUNTIME_DIRECTORY:-/tmp}/gran-backup.XXXXXX")
+work_dir="${BACKUP_WORK_DIR:-/tmp}"
+free_kib=$(df -Pk "$work_dir" | awk 'NR == 2 {print $4}')
+database_bytes=$(psql -AtX -v ON_ERROR_STOP=1 -c 'SELECT pg_database_size(current_database())')
+if [[ ! "$free_kib" =~ ^[0-9]+$ || ! "$database_bytes" =~ ^[0-9]+$ ]]; then
+    echo 'Could not verify available backup disk space' >&2
+    exit 1
+fi
+if (( free_kib * 1024 < 2 * database_bytes + 2 * 1024 * 1024 * 1024 )); then
+    echo 'Not enough local disk space for a backup and two GiB of headroom' >&2
+    exit 1
+fi
+
+temp=$(mktemp -d "$work_dir/gran-backup.XXXXXX")
 trap 'rm -rf -- "$temp"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
