@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Заявки · ГРАНЬ</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f2f5f8; color: #192330; font: 16px/1.5 system-ui, sans-serif }
+    main { width: min(100% - 32px, 760px); margin: 38px auto }
+    h1 { margin: 0 0 20px; font-size: 2rem }
+    h2 { margin: 0; overflow-wrap: anywhere; font-size: 1.1rem }
+    article, .empty { margin: 0 0 14px; padding: 18px; background: #fff; border: 1px solid #dce3eb; border-radius: 10px }
+    time, .consent { color: #495768; font-size: .875rem }
+    .contact { margin: 4px 0 12px; overflow-wrap: anywhere }
+    .message { white-space: pre-wrap; overflow-wrap: anywhere }
+    .attachment { display: inline-block; margin: 8px 0; overflow-wrap: anywhere }
+    a { color: #174eb6; text-underline-offset: .18em }
+    nav { display: flex; flex-wrap: wrap; gap: 16px; padding-top: 6px }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Заявки ГРАНЬ</h1>
+  {% for lead in leads %}
+    <article>
+      <time datetime="{{ lead.created_at.isoformat() }}">{{ lead.created_at.astimezone(moscow).strftime('%d.%m.%Y, %H:%M') }} МСК</time>
+      <h2>{{ lead.name or 'Заявка' }}</h2>
+      <p class="contact">{{ lead.contact }}</p>
+      {% if lead.message %}<p class="message">{{ lead.message }}</p>{% endif %}
+      {% if lead.attachment_name %}
+        <a class="attachment" href="{{ url_for('attachment', lead_id=lead.request_id) }}">Скачать {{ lead.attachment_name }}</a>
+      {% endif %}
+      <div class="consent">Рассылка: {{ 'есть согласие' if lead.mailing_consent else 'нет согласия' }}</div>
+    </article>
+  {% else %}
+    <p class="empty">Заявок пока нет.</p>
+  {% endfor %}
+  {% if before or next_before %}
+    <nav aria-label="Страницы заявок">
+      {% if before %}<a href="{{ url_for('inbox') }}">К новым заявкам</a>{% endif %}
+      {% if next_before %}<a href="{{ url_for('inbox', before=next_before) }}">Более ранние заявки</a>{% endif %}
+    </nav>
+  {% endif %}
+</main>
+</body>
+</html>

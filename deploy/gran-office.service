@@ -1,0 +1,20 @@
+[Unit]
+Description=GRAN private lead inbox
+After=postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=gran_office
+Group=gran_office
+WorkingDirectory=/opt/gran/lead-api
+EnvironmentFile=/etc/gran/office.env
+ExecStart=/opt/gran/lead-venv/bin/gunicorn --bind 127.0.0.1:8092 --workers 2 --timeout 40 office:app
+Restart=on-failure
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

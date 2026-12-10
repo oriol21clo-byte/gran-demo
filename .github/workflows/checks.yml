@@ -5,7 +5,8 @@ on:
       - index.html
       - assets/**
       - tests/**
-      - deploy/build-vps-homepage.py
+      - deploy/**
+      - backend/**
       - package.json
       - package-lock.json
       - .github/workflows/checks.yml
@@ -26,3 +27,40 @@ jobs:
         run: |
           python3 deploy/build-vps-homepage.py > "$RUNNER_TEMP/gran-index.html"
           GRAN_TEST_HTML="$RUNNER_TEMP/gran-index.html" node tests/dom.cjs
+  lead-api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: gran_test
+          POSTGRES_PASSWORD: gran_test
+          POSTGRES_DB: gran_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U gran_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: gran_test
+      PGPASSWORD: gran_test
+      PGDATABASE: gran_test
+      GRAN_ORIGINS: https://gran-agr.ru
+      GRAN_CONSENT_VERSION: ci-test-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r backend/requirements.txt
+      - run: psql -v ON_ERROR_STOP=1 -f backend/schema.sql
+      - run: psql -v ON_ERROR_STOP=1 -c 'CREATE ROLE office_ci_reader NOLOGIN'
+      - run: psql -v office_role=office_ci_reader -f backend/office-grants.sql
+      - run: bash -n deploy/start-office-preview.sh
+      - run: psql -v ON_ERROR_STOP=1 -f backend/mail-queue.sql
+      - run: psql -v ON_ERROR_STOP=1 -c 'CREATE ROLE mail_ci_worker NOLOGIN'
+      - run: psql -v mail_role=mail_ci_worker -f backend/mail-grants.sql
+      - run: python -m unittest discover -s backend -v
