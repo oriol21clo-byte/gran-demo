@@ -5,41 +5,116 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Заявки · ГРАНЬ</title>
   <style>
+    :root { color-scheme: light; --ink: #192330; --muted: #596678; --line: #dce3eb; --blue: #2452b8 }
     * { box-sizing: border-box }
-    body { margin: 0; background: #f2f5f8; color: #192330; font: 16px/1.5 system-ui, sans-serif }
-    main { width: min(100% - 32px, 760px); margin: 38px auto }
-    h1 { margin: 0 0 20px; font-size: 2rem }
-    h2 { margin: 0; overflow-wrap: anywhere; font-size: 1.1rem }
-    article, .empty { margin: 0 0 14px; padding: 18px; background: #fff; border: 1px solid #dce3eb; border-radius: 10px }
-    time, .consent { color: #495768; font-size: .875rem }
-    .contact { margin: 4px 0 12px; overflow-wrap: anywhere }
-    .message { white-space: pre-wrap; overflow-wrap: anywhere }
-    .attachment { display: inline-block; margin: 8px 0; overflow-wrap: anywhere }
-    a { color: #174eb6; text-underline-offset: .18em }
-    nav { display: flex; flex-wrap: wrap; gap: 16px; padding-top: 6px }
+    body { margin: 0; background: #f2f5f8; color: var(--ink); font: 15px/1.55 system-ui, sans-serif }
+    main { width: min(100% - 40px, 1080px); margin: 40px auto 72px }
+    .brand { margin: 0 0 22px; font-size: 14px; font-weight: 750; letter-spacing: .12em }
+    .page-header { display: flex; gap: 20px; align-items: center; justify-content: space-between; margin-bottom: 26px }
+    h1 { margin: 0; font-size: clamp(28px, 4vw, 36px); line-height: 1.2; letter-spacing: -.03em }
+    .count { margin: 7px 0 0; color: var(--muted) }
+    .button { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-weight: 650; text-decoration: none }
+    a { color: var(--blue); text-underline-offset: .2em }
+    a:hover { text-decoration: underline }
+    a:focus-visible, summary:focus-visible { outline: 3px solid #789ff0; outline-offset: 4px }
+    .lead { background: #fff; border: 1px solid var(--line); border-radius: 14px; margin-bottom: 20px; overflow: hidden }
+    .lead-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 22px 24px; border-bottom: 1px solid var(--line) }
+    .lead-number { color: var(--muted); font: 12px/1.5 ui-monospace, monospace; margin: 0 0 5px }
+    h2 { margin: 0; font-size: 20px; line-height: 1.4; overflow-wrap: anywhere }
+    time { color: var(--muted); white-space: nowrap; font-size: 13px; padding-top: 3px }
+    .lead-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, .8fr) }
+    .request { padding: 24px; min-width: 0 }
+    .sidebar { padding: 24px; border-left: 1px solid var(--line); background: #fafbfd; min-width: 0 }
+    h3, dt { color: var(--muted); font-size: 12px; font-weight: 650; margin: 0 0 8px; letter-spacing: .05em; text-transform: uppercase }
+    .message { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font-size: 16px }
+    .placeholder { color: var(--muted); margin: 0 }
+    dl { margin: 0 }
+    dd { margin: 0 0 24px; overflow-wrap: anywhere; font-size: 16px }
+    .filename { margin: 0 0 12px; overflow-wrap: anywhere }
+    .download { background: var(--ink); color: #fff; border-color: var(--ink) }
+    .meta { padding: 14px 24px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted) }
+    summary { cursor: pointer; width: fit-content; padding: 4px 0 }
+    .meta dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; padding-top: 12px }
+    .meta dt { margin: 0; text-transform: none; letter-spacing: 0; font-size: 13px }
+    .meta dd { margin: 0; font-size: 13px }
+    .empty { padding: 42px 24px; background: #fff; border: 1px solid var(--line); border-radius: 14px }
+    .empty h2 { margin-bottom: 8px }
+    nav { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 4px }
+    @media (max-width: 640px) {
+      main { width: calc(100% - 24px); margin-top: 22px }
+      .page-header { align-items: flex-start; gap: 12px }
+      .page-header .button { padding-inline: 12px }
+      .lead-header { flex-direction: column; gap: 10px; padding: 18px }
+      .lead-body { grid-template-columns: 1fr }
+      .request, .sidebar { padding: 18px }
+      .sidebar { border-left: 0; border-top: 1px solid var(--line) }
+      .meta { padding: 12px 18px }
+      .meta dl { grid-template-columns: 1fr; gap: 4px }
+      .meta dd { margin-bottom: 8px }
+    }
   </style>
 </head>
 <body>
 <main>
-  <h1>Заявки ГРАНЬ</h1>
+  <p class="brand">ГРАНЬ</p>
+  <header class="page-header">
+    <div>
+      <h1>Входящие заявки</h1>
+      <p class="count">На странице: {{ leads|length }} · {{ 'Более ранние заявки' if before else 'Сначала новые' }}</p>
+    </div>
+    <a class="button" href="{{ url_for('inbox', before=before) if before else url_for('inbox') }}">Обновить</a>
+  </header>
   {% for lead in leads %}
-    <article>
-      <time datetime="{{ lead.created_at.isoformat() }}">{{ lead.created_at.astimezone(moscow).strftime('%d.%m.%Y, %H:%M') }} МСК</time>
-      <h2>{{ lead.name or 'Заявка' }}</h2>
-      <p class="contact">{{ lead.contact }}</p>
-      {% if lead.message %}<p class="message">{{ lead.message }}</p>{% endif %}
-      {% if lead.attachment_name %}
-        <a class="attachment" href="{{ url_for('attachment', lead_id=lead.request_id) }}">Скачать {{ lead.attachment_name }}</a>
-      {% endif %}
-      <div class="consent">Рассылка: {{ 'есть согласие' if lead.mailing_consent else 'нет согласия' }}</div>
+    <article class="lead">
+      <header class="lead-header">
+        <div>
+          <p class="lead-number">№ {{ (lead.request_id|string)[:8] }}</p>
+          <h2>{{ lead.name or 'Имя не указано' }}</h2>
+        </div>
+        <time datetime="{{ lead.created_at.isoformat() }}">{{ lead.created_at.astimezone(moscow).strftime('%d.%m.%Y · %H:%M') }} МСК</time>
+      </header>
+      <div class="lead-body">
+        <section class="request" aria-label="Сообщение клиента">
+          <h3>Объект и задача</h3>
+          {% if lead.message %}
+            <p class="message">{{ lead.message }}</p>
+          {% else %}
+            <p class="placeholder">Клиент не добавил описание.</p>
+          {% endif %}
+        </section>
+        <aside class="sidebar" aria-label="Контакт и вложение">
+          <dl>
+            <dt>Контакт для ответа</dt>
+            <dd>{% if '@' in lead.contact %}<a href="mailto:{{ lead.contact|urlencode }}">{{ lead.contact }}</a>{% else %}{{ lead.contact }}{% endif %}</dd>
+          </dl>
+          <h3>Вложение</h3>
+          {% if lead.attachment_name %}
+            <p class="filename">{{ lead.attachment_name }}</p>
+            <a class="button download" href="{{ url_for('attachment', lead_id=lead.request_id) }}">Скачать файл</a>
+          {% else %}
+            <p class="placeholder">Файл не прикреплён.</p>
+          {% endif %}
+        </aside>
+      </div>
+      <details class="meta">
+        <summary>Данные заявки и согласия</summary>
+        <dl>
+          <dt>Полный номер</dt><dd>{{ lead.request_id }}</dd>
+          <dt>Редакция согласия</dt><dd>{{ lead.consent_version }}</dd>
+          <dt>Согласие на рассылку</dt><dd>{{ 'Получено' if lead.mailing_consent else 'Не получено' }}</dd>
+        </dl>
+      </details>
     </article>
   {% else %}
-    <p class="empty">Заявок пока нет.</p>
+    <section class="empty">
+      <h2>Заявок пока нет</h2>
+      <p class="placeholder">Новые обращения появятся здесь после отправки формы.</p>
+    </section>
   {% endfor %}
   {% if before or next_before %}
     <nav aria-label="Страницы заявок">
-      {% if before %}<a href="{{ url_for('inbox') }}">К новым заявкам</a>{% endif %}
-      {% if next_before %}<a href="{{ url_for('inbox', before=next_before) }}">Более ранние заявки</a>{% endif %}
+      {% if before %}<a class="button" href="{{ url_for('inbox') }}">К новым заявкам</a>{% endif %}
+      {% if next_before %}<a class="button" href="{{ url_for('inbox', before=next_before) }}">Более ранние заявки</a>{% endif %}
     </nav>
   {% endif %}
 </main>
