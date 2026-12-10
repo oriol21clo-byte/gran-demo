@@ -60,4 +60,7 @@ jobs:
       - run: psql -v ON_ERROR_STOP=1 -c 'CREATE ROLE office_ci_reader NOLOGIN'
       - run: psql -v office_role=office_ci_reader -f backend/office-grants.sql
       - run: bash -n deploy/start-office-preview.sh
+      - run: psql -v ON_ERROR_STOP=1 -f backend/mail-queue.sql
+      - run: psql -v ON_ERROR_STOP=1 -c 'CREATE ROLE mail_ci_worker NOLOGIN'
+      - run: psql -v mail_role=mail_ci_worker -f backend/mail-grants.sql
       - run: python -m unittest discover -s backend -v
