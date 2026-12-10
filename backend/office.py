@@ -47,7 +47,7 @@ def keep_private(response):
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Content-Security-Policy"] = (
         "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; "
-        "form-action 'none'; frame-ancestors 'none'"
+        "form-action 'self'; frame-ancestors 'none'"
     )
     return response
 
@@ -69,33 +69,57 @@ def read_rows(sql, params):
 @app.get("/office/leads")
 def inbox():
     before = request.args.get("before")
+    query = request.args.get("q", "").strip()
+    files = request.args.get("files", "all")
+    selected = request.args.get("lead")
+    if len(query) > 120 or files not in {"all", "yes", "no"}:
+        abort(400)
     params = []
-    predicate = ""
-    if before is not None:
+    conditions = []
+    if query:
+        conditions.append("""
+            position(lower(%s) in lower(name || ' ' || contact || ' ' || message || ' ' || request_id::text)) > 0
+        """)
+        params.append(query)
+    if files == "yes":
+        conditions.append("attachment_name IS NOT NULL")
+    elif files == "no":
+        conditions.append("attachment_name IS NULL")
+    if before:
         try:
             params.append(str(UUID(before)))
         except ValueError:
             abort(400)
-        predicate = """
-            WHERE (created_at, request_id) < (
+        conditions.append("""
+            (created_at, request_id) < (
                 SELECT created_at, request_id FROM leads WHERE request_id = %s
             )
-        """
+        """)
+    predicate = " WHERE " + " AND ".join(conditions) if conditions else ""
     params.append(PAGE_SIZE + 1)
+    fields = """
+        request_id, created_at, name, contact, message,
+        mailing_consent, consent_version, attachment_name
+    """
     rows = read_rows(
-        """
-        SELECT request_id, created_at, name, contact, message,
-               mailing_consent, consent_version, attachment_name
-        FROM leads
-        """ + predicate + " ORDER BY created_at DESC, request_id DESC LIMIT %s",
-        params,
+        "SELECT " + fields + " FROM leads" + predicate +
+        " ORDER BY created_at DESC, request_id DESC LIMIT %s", params,
     )
     leads = rows[:PAGE_SIZE]
+    active = leads[0] if leads else None
+    if selected:
+        try:
+            selected_id = str(UUID(selected))
+        except ValueError:
+            abort(400)
+        matches = read_rows("SELECT " + fields + " FROM leads WHERE request_id = %s", (selected_id,))
+        if not matches:
+            abort(404)
+        active = matches[0]
+
     return render_template(
-        "office.html",
-        leads=leads,
-        before=before,
-        next_before=leads[-1]["request_id"] if len(rows) > PAGE_SIZE else None,
+        "office.html", leads=leads, active=active, query=query, files=files,
+        before=before, next_before=leads[-1]["request_id"] if len(rows) > PAGE_SIZE else None,
         moscow=MOSCOW,
     )
 
