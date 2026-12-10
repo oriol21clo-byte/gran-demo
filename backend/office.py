@@ -26,7 +26,9 @@ app = Flask(__name__, static_folder=None)
 @app.before_request
 def require_office_login():
     auth = request.authorization
-    if auth and auth.type == "basic" and auth.username is not None and auth.password is not None:
+    if (auth and auth.type == "basic"
+            and auth.username is not None and auth.password is not None
+            and len(auth.username) <= 128 and len(auth.password) <= 128):
         username_ok = secrets.compare_digest(auth.username.encode(), OFFICE_USER.encode())
         password_ok = check_password_hash(OFFICE_HASH, auth.password)
         if username_ok and password_ok:

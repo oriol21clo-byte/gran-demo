@@ -91,3 +91,11 @@ class OfficeTest(unittest.TestCase):
         self.assertEqual(self.client.get("/office/leads?lead=bad", headers=self.auth).status_code, 400)
         self.assertEqual(self.client.get("/office/leads?files=bad", headers=self.auth).status_code, 400)
         self.assertEqual(self.client.get(f"/office/leads?lead={uuid4()}", headers=self.auth).status_code, 404)
+
+
+    def test_oversized_credentials_are_rejected_before_hashing(self):
+        encoded = base64.b64encode(("gran:" + "x" * 2048).encode()).decode()
+        with patch("office.check_password_hash") as check:
+            response = self.client.get("/office/leads", headers={"Authorization": "Basic " + encoded})
+        self.assertEqual(response.status_code, 401)
+        check.assert_not_called()

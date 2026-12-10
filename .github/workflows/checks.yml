@@ -75,3 +75,7 @@ jobs:
           bash -n deploy/stage-production.sh
           bash -n deploy/check-production.sh
           python -m py_compile deploy/stage-credentials.py
+      - name: Check public route installer
+        run: |
+          bash -n deploy/publish-lead-services.sh
+          python -m py_compile deploy/connect-domain.py
