@@ -64,3 +64,9 @@ jobs:
       - run: psql -v ON_ERROR_STOP=1 -c 'CREATE ROLE mail_ci_worker NOLOGIN'
       - run: psql -v mail_role=mail_ci_worker -f backend/mail-grants.sql
       - run: python -m unittest discover -s backend -v
+      - name: Install restic
+        run: sudo apt-get update -qq && sudo apt-get install -y restic
+      - name: Check encrypted backup and recovery
+        env:
+          GRAN_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash deploy/check-backup.sh
