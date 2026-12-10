@@ -40,6 +40,16 @@ fi
 python3 -m venv "$venv"
 "$venv/bin/pip" install --disable-pip-version-check -r "$src/backend/requirements.txt"
 
+# umask 077 protects credentials but also makes a freshly created venv root-only.
+# Runtime dependencies contain no credentials and must be readable by service users.
+chmod -R a+rX "$venv"
+for service_user in gran_leads gran_office gran_notify; do
+    if id "$service_user" >/dev/null 2>&1; then
+        runuser -u "$service_user" -- "$venv/bin/python" -c 'import flask, psycopg2, gunicorn'
+    fi
+done
+
+
 for role in gran_leads gran_office gran_notify gran_backup; do
     if ! id "$role" >/dev/null 2>&1; then
         useradd --system --no-create-home --shell /usr/sbin/nologin "$role"
