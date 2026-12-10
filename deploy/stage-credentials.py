@@ -26,12 +26,15 @@ def private_write(path, value):
 
 
 def new_password(label, minimum):
-    password = getpass(label)
-    if not minimum <= len(password) <= 128 or "\n" in password:
-        raise SystemExit(f"Нужно от {minimum} до 128 символов.")
-    if password != getpass("Повтори пароль: "):
-        raise SystemExit("Пароли не совпали.")
-    return password
+    while True:
+        password = getpass(label)
+        if not minimum <= len(password) <= 128 or any(ord(ch) < 32 or ord(ch) == 127 for ch in password):
+            print(f"Получено {len(password)} символов. Нужно от {minimum} до 128 без управляющих символов. Повторите ввод.", flush=True)
+            continue
+        if password != getpass("Повтори пароль: "):
+            print("Пароли не совпали. Повторите оба ввода.", flush=True)
+            continue
+        return password
 
 
 def smtp_login(password):
