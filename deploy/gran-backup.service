@@ -1,0 +1,26 @@
+[Unit]
+Description=Encrypted offsite backup of GRAN lead submissions
+After=postgresql.service network-online.target
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+User=gran_backup
+Group=gran_backup
+Environment=PGHOST=/var/run/postgresql PGUSER=gran_backup PGDATABASE=gran_leads
+Environment=RESTIC_CACHE_DIR=/var/cache/gran-backup
+EnvironmentFile=/etc/gran/backup.env
+LoadCredential=restic-password:/etc/gran/backup-password
+LoadCredential=s3-access-key:/etc/gran/backup-s3-access-key
+LoadCredential=s3-secret-key:/etc/gran/backup-s3-secret-key
+RuntimeDirectory=gran-backup
+RuntimeDirectoryMode=0700
+CacheDirectory=gran-backup
+CacheDirectoryMode=0700
+ExecStart=/usr/bin/bash /opt/gran/lead-api/backup-leads.sh
+TimeoutStartSec=30min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
