@@ -21,14 +21,17 @@ OFFICE_URL = "https://gran-agr.ru/office/leads"
 LOGGER = logging.getLogger(__name__)
 
 
-def send_notice(lead_id, password):
+def send_notice(lead_id, password, *, rehearsal=False):
     message = EmailMessage()
     message["From"] = MAILBOX
     message["To"] = MAILBOX
     message["Date"] = formatdate(localtime=False)
     token = lead_id or f"test-{uuid4()}"
     message["Message-ID"] = f"<gran-lead-{token}@gran-agr.ru>"
-    if lead_id:
+    if rehearsal:
+        message["Subject"] = "ГРАНЬ — техническая проверка заявки"
+        message.set_content(f"Тестовая заявка {lead_id}. Данные изолированы от рабочего сайта.\n")
+    elif lead_id:
         message["Subject"] = "Новая заявка на сайте ГРАНЬ"
         message.set_content(f"Номер заявки: {lead_id}\nОткрыть кабинет: {OFFICE_URL}\n")
     else:
@@ -42,7 +45,7 @@ def send_notice(lead_id, password):
         smtp.send_message(message)
 
 
-def process_one(db, password):
+def process_one(db, password, *, rehearsal=False):
     with db, db.cursor() as cursor:
         cursor.execute(
             """
@@ -57,7 +60,7 @@ def process_one(db, password):
             return False
         lead_id, attempts = row
         try:
-            send_notice(lead_id, password)
+            send_notice(lead_id, password, rehearsal=rehearsal)
         except (OSError, smtplib.SMTPException) as error:
             delay_seconds = min(3600, 60 * 2 ** min(attempts, 6))
             cursor.execute(
@@ -86,7 +89,10 @@ def process_one(db, password):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--send-test", action="store_true", help="send a test message to the GRAN inbox")
+    parser.add_argument("--rehearsal", action="store_true", help="label mail from a temporary rehearsal database")
     args = parser.parse_args()
+    if args.rehearsal and not os.environ.get("PGDATABASE", "").startswith("gran_rehearsal_"):
+        parser.error("--rehearsal requires an isolated rehearsal database")
     directory = Path(os.environ["CREDENTIALS_DIRECTORY"])
     password = (directory / "smtp-password").read_text(encoding="utf-8").rstrip("\r\n")
     if not password:
@@ -98,7 +104,7 @@ def main():
     batch = 10
     with closing(psycopg2.connect(connect_timeout=3, options="-c statement_timeout=5000")) as db:
         for _ in range(batch):
-            if not process_one(db, password):
+            if not process_one(db, password, rehearsal=args.rehearsal):
                 break
 
 
