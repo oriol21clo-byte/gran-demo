@@ -1,0 +1,20 @@
+[Unit]
+Description=GRAN lead submission API
+After=postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=gran_leads
+Group=gran_leads
+WorkingDirectory=/opt/gran/lead-api
+EnvironmentFile=/etc/gran/leads.env
+ExecStart=/opt/gran/lead-venv/bin/gunicorn --bind 127.0.0.1:8090 --workers 2 --timeout 40 leads:app
+Restart=on-failure
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target
