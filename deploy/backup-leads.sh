@@ -36,3 +36,8 @@ pg_dump --format=custom --lock-wait-timeout=10s > "$dump"
 test -s "$dump"
 pg_restore --list < "$dump" >/dev/null
 restic backup --tag gran-leads --stdin --stdin-filename gran_leads.dump < "$dump"
+
+# Retain daily recovery points for one week and weekly points for four weeks.
+# Restrict cleanup to this host and this database dump, after a successful backup.
+restic forget --tag gran-leads --host "$(hostname)" --path /gran_leads.dump \
+    --group-by host,paths --keep-daily 7 --keep-weekly 4 --prune
