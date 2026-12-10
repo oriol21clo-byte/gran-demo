@@ -23,7 +23,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 dump="$temp/gran_leads.dump"
-pg_dump --format=custom --lock-wait-timeout=10s --file="$dump"
+pg_dump --format=custom --lock-wait-timeout=10s > "$dump"
 test -s "$dump"
-pg_restore --list "$dump" >/dev/null
+pg_restore --list < "$dump" >/dev/null
 restic backup --tag gran-leads --stdin --stdin-filename gran_leads.dump < "$dump"

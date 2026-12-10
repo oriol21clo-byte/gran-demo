@@ -4,6 +4,20 @@ set -euo pipefail
 umask 077
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
+if [ -n "${GRAN_PG_CONTAINER:-}" ]; then
+    # Keep pg_dump and pg_restore on the same major version as the CI database.
+    mkdir "$tmp/bin"
+    cat > "$tmp/bin/pg_dump" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+command=$(basename "$0")
+if [ "$command" = pg_dump ]; then set -- -d "$PGDATABASE" "$@"; fi
+exec docker exec -i -e "PGOPTIONS=${PGOPTIONS:-}" "$GRAN_PG_CONTAINER" "$command" -U "$PGUSER" "$@"
+SH
+    chmod 700 "$tmp/bin/pg_dump"
+    ln -s pg_dump "$tmp/bin/pg_restore"
+    export PATH="$tmp/bin:$PATH"
+fi
 export CREDENTIALS_DIRECTORY="$tmp"
 export RESTIC_REPOSITORY="$tmp/repo"
 export RESTIC_PASSWORD_FILE="$tmp/restic-password"
