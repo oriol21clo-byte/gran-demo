@@ -75,3 +75,19 @@ class OfficeTest(unittest.TestCase):
             404,
         )
         self.assertEqual(self.client.post("/office/leads", headers=self.auth).status_code, 405)
+
+
+    def test_search_attachment_filter_and_selection(self):
+        for query in ["?q=office%40example.test", "?files=yes&q=office%40example.test",
+                      f"?lead={self.key}"]:
+            page = self.client.get("/office/leads" + query, headers=self.auth)
+            self.assertEqual(page.status_code, 200)
+            self.assertIn(self.download.encode(), page.data)
+            self.assertIn(b"office@example.test", page.data)
+        no_file = self.client.get("/office/leads?files=no&q=office%40example.test", headers=self.auth)
+        self.assertNotIn(self.download.encode(), no_file.data)
+        no_match = self.client.get("/office/leads?q=%27%20OR%201%3D1%20--", headers=self.auth)
+        self.assertNotIn(self.download.encode(), no_match.data)
+        self.assertEqual(self.client.get("/office/leads?lead=bad", headers=self.auth).status_code, 400)
+        self.assertEqual(self.client.get("/office/leads?files=bad", headers=self.auth).status_code, 400)
+        self.assertEqual(self.client.get(f"/office/leads?lead={uuid4()}", headers=self.auth).status_code, 404)
