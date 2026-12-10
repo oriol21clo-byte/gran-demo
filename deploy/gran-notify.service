@@ -1,0 +1,19 @@
+[Unit]
+Description=GRAN lead email notification delivery
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+User=gran_notify
+Group=gran_notify
+WorkingDirectory=/opt/gran/lead-api
+Environment=PGHOST=/var/run/postgresql PGUSER=gran_notify PGDATABASE=gran_leads
+LoadCredential=smtp-password:/etc/gran/mail-password
+ExecStart=/opt/gran/lead-venv/bin/python /opt/gran/lead-api/notify.py
+TimeoutStartSec=180
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
