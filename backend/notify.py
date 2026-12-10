@@ -38,11 +38,28 @@ def send_notice(lead_id, password, *, rehearsal=False):
         message["Subject"] = "Проверка уведомлений ГРАНЬ"
         message.set_content("Тестовое письмо с сервера ГРАНЬ. Заявка в базе не создавалась.\n")
 
+    deliver(message, password)
+
+
+def deliver(message, password):
     with closing(smtplib.SMTP_SSL(
         SMTP_HOST, SMTP_PORT, timeout=10, context=ssl.create_default_context()
     )) as smtp:
         smtp.login(MAILBOX, password)
         smtp.send_message(message)
+
+
+def send_health_alert(password):
+    message = EmailMessage()
+    message["From"] = MAILBOX
+    message["To"] = MAILBOX
+    message["Date"] = formatdate(localtime=False)
+    message["Subject"] = "ГРАНЬ — сбой технической проверки"
+    message.set_content(
+        "Проверка сайта, базы, свободного места или служебных задач завершилась с ошибкой.\n"
+        "На VPS: journalctl -u gran-health.service -n 30 --no-pager\n"
+    )
+    deliver(message, password)
 
 
 def process_one(db, password, *, rehearsal=False):
@@ -90,6 +107,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--send-test", action="store_true", help="send a test message to the GRAN inbox")
     parser.add_argument("--rehearsal", action="store_true", help="label mail from a temporary rehearsal database")
+    parser.add_argument("--health-alert", action="store_true", help="send an operational health alert")
     args = parser.parse_args()
     if args.rehearsal and not os.environ.get("PGDATABASE", "").startswith("gran_rehearsal_"):
         parser.error("--rehearsal requires an isolated rehearsal database")
@@ -97,6 +115,9 @@ def main():
     password = (directory / "smtp-password").read_text(encoding="utf-8").rstrip("\r\n")
     if not password:
         raise RuntimeError("SMTP password is empty")
+    if args.health_alert:
+        send_health_alert(password)
+        return
     if args.send_test:
         send_notice(None, password)
         print("SMTP accepted the test message")

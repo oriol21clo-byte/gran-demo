@@ -70,3 +70,8 @@ jobs:
         env:
           GRAN_PG_CONTAINER: ${{ job.services.postgres.id }}
         run: bash deploy/check-backup.sh
+      - name: Check staged VPS installer syntax
+        run: |
+          bash -n deploy/stage-production.sh
+          bash -n deploy/check-production.sh
+          python -m py_compile deploy/stage-credentials.py
