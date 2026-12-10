@@ -1,0 +1,16 @@
+[Unit]
+Description=Check GRAN VPS, database, local backup and notification queue
+After=postgresql.service nginx.service
+OnFailure=gran-health-alert.service
+
+[Service]
+Type=oneshot
+User=gran_notify
+Group=gran_notify
+Environment=PGHOST=/var/run/postgresql PGUSER=gran_notify PGDATABASE=gran_leads
+ExecStart=/usr/bin/bash /opt/gran/lead-api/check-production.sh
+TimeoutStartSec=40
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes

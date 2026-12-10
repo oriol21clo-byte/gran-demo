@@ -1,0 +1,17 @@
+[Unit]
+Description=Email an alert about GRAN service health
+StartLimitIntervalSec=1h
+StartLimitBurst=1
+
+[Service]
+Type=oneshot
+User=gran_notify
+Group=gran_notify
+WorkingDirectory=/opt/gran/lead-api
+LoadCredential=smtp-password:/etc/gran/mail-password
+ExecStart=/opt/gran/lead-venv/bin/python /opt/gran/lead-api/notify.py --health-alert
+TimeoutStartSec=45
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes

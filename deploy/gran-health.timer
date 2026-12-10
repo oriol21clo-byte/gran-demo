@@ -1,0 +1,10 @@
+[Unit]
+Description=Check GRAN services periodically
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=5min
+AccuracySec=20s
+
+[Install]
+WantedBy=timers.target
